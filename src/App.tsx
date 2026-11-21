@@ -270,11 +270,6 @@ export default function App() {
         ...(relatedBlogProduct
           ? {
               image: [new URL(relatedBlogProduct.image, origin).href],
-              mentions: [{
-                '@type': 'Product',
-                name: relatedBlogProduct.title,
-                url: new URL(getProductPath(relatedBlogProduct), origin).href,
-              }],
             }
           : {}),
         datePublished: blogArticle.publishedAt,

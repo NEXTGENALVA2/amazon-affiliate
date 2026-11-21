@@ -55,11 +55,6 @@ const renderArticle = (article: (typeof BLOG_ARTICLES)[number], origin: string, 
         url: `${origin}/`,
         logo: { '@type': 'ImageObject', url: `${origin}/assets/brand/kefayaan-logo.jpg` },
       },
-      mentions: relatedProducts.map((product) => ({
-        '@type': 'Product',
-        name: product.title,
-        url: new URL(getProductPath(product), origin).href,
-      })),
       mainEntityOfPage: url,
     },
     {
