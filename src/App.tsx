@@ -24,6 +24,7 @@ import { Navbar } from './components/Navbar';
 import { Hero } from './components/Hero';
 import { ProductCard } from './components/ProductCard';
 import { ProductSearchBar } from './components/ProductSearchBar';
+import { CollectionPage } from './components/CollectionPage';
 import { ProductDetailModal } from './components/ProductDetailModal';
 import { BlogPage } from './components/BlogPage';
 import { AdminLoginModal } from './components/AdminLoginModal';
@@ -79,6 +80,11 @@ const collectionOptions: { id: CatalogView; label: string }[] = [
   { id: 'new-arrivals', label: 'New Arrivals' },
 ];
 
+const getCollectionFromPath = (): CatalogView | null => {
+  const match = window.location.pathname.match(/^\/collections\/(best-sellers|new-arrivals|all-products)\/?$/);
+  return collectionOptions.find(({ id }) => id === match?.[1])?.id ?? null;
+};
+
 export default function App() {
   const [currentView, setCurrentView] = useState<'storefront' | 'admin'>('storefront');
   const [isAdminLoggedIn, setIsAdminLoggedIn] = useState(false);
@@ -92,6 +98,7 @@ export default function App() {
   const [activeSearchQuery, setActiveSearchQuery] = useState<string | null>(initialSearchQuery);
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [selectedCollection, setSelectedCollection] = useState<CatalogView>('all-products');
+  const [collectionPage, setCollectionPage] = useState<CatalogView | null>(() => getCollectionFromPath());
   const [storeSettings, setStoreSettings] = useState(store.getStoreSettings());
   const pageViewUrl = `${window.location.pathname}${window.location.search}`;
   
@@ -136,8 +143,11 @@ export default function App() {
   useEffect(() => {
     const handlePopState = () => {
       const query = getSearchQueryFromLocation();
+      const pathCollection = getCollectionFromPath();
       setActiveSearchQuery(query);
       setSearchQuery(query ?? '');
+      setCollectionPage(pathCollection);
+      if (pathCollection) setSelectedCollection(pathCollection);
       setSelectedProduct(null);
       window.scrollTo({ top: 0 });
     };
@@ -397,6 +407,18 @@ export default function App() {
     setSelectedProduct(null);
     setActiveSearchQuery(null);
     setSearchQuery('');
+    setCollectionPage(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleOpenCollectionPage = (collection: CatalogView) => {
+    window.history.pushState({}, '', `/collections/${collection}`);
+    setCollectionPage(collection);
+    setSelectedCollection(collection);
+    setSelectedCategory('All');
+    setSearchQuery('');
+    setActiveSearchQuery(null);
+    setSelectedProduct(null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -488,6 +510,11 @@ export default function App() {
 
   const handleScrollTo = (id: string) => {
     const scrollToSection = () => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
+    if (collectionPage !== null) {
+      handleGoHome();
+      window.setTimeout(scrollToSection, 0);
+      return;
+    }
     if (isProductPage) {
       handleGoHome();
       window.setTimeout(scrollToSection, 0);
@@ -588,6 +615,55 @@ export default function App() {
             )}
           </main>
         )}
+        <footer className="border-t border-slate-200 bg-white px-4 py-5 text-center text-xs text-slate-500">
+          {storeSettings.retailerName.toLowerCase() === 'amazon'
+            ? `As an Amazon Associate, ${storeSettings.shopName} earns from qualifying purchases.`
+            : `${storeSettings.shopName} may earn a commission from qualifying purchases through ${storeSettings.retailerName} links.`}
+        </footer>
+        <AdminLoginModal
+          isOpen={isAdminLoginModalOpen}
+          onClose={() => setIsAdminLoginModalOpen(false)}
+          onSuccess={() => {
+            setIsAdminLoggedIn(true);
+            setCurrentView('admin');
+          }}
+        />
+      </div>
+    );
+  }
+
+  if (collectionPage !== null) {
+    return (
+      <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+        {toastMessage && (
+          <div className="fixed top-20 right-6 z-50 bg-slate-950 text-white px-4 py-3 rounded-2xl shadow-xl border border-slate-800 text-xs flex items-center gap-2">
+            <ExternalLink className="w-4 h-4 text-amber-400 shrink-0" />
+            <span>{toastMessage}</span>
+          </div>
+        )}
+        <Navbar
+          isAdminLoggedIn={isAdminLoggedIn}
+          onOpenAdminLogin={() => setIsAdminLoginModalOpen(true)}
+          onGoToAdmin={() => setCurrentView('admin')}
+          onOpenSocialHub={handleOpenSocialHub}
+          onGoHome={handleGoHome}
+          onScrollToSection={handleScrollTo}
+          categories={categories}
+          selectedCategory={selectedCategory}
+          onSelectCategory={setSelectedCategory}
+          selectedCollection={collectionPage}
+          onSelectCollection={setSelectedCollection}
+        />
+        <CollectionPage
+          collection={collectionPage}
+          products={products}
+          productsReady={isProductsReady}
+          onBack={handleGoHome}
+          onSelectProduct={handleSelectProduct}
+          onBuyNow={handleBuyNow}
+          retailerName={storeSettings.retailerName}
+          purchaseButtonLabel={storeSettings.purchaseButtonLabel}
+        />
         <footer className="border-t border-slate-200 bg-white px-4 py-5 text-center text-xs text-slate-500">
           {storeSettings.retailerName.toLowerCase() === 'amazon'
             ? `As an Amazon Associate, ${storeSettings.shopName} earns from qualifying purchases.`
@@ -1003,15 +1079,45 @@ export default function App() {
                 : `${storeSettings.shopName} may earn a commission from qualifying purchases through ${storeSettings.retailerName} links.`}
             </p>
           </div>
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
             <div>
               <div className="text-xs font-bold uppercase tracking-wider text-amber-600 mb-1">Product collection</div>
               <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-950 tracking-tight">
                 {collectionOptions.find(({ id }) => id === selectedCollection)?.label}
               </h2>
             </div>
-            <div className="text-xs text-slate-500 font-mono">
-              Showing {filteredProducts.length} products
+            <div className="flex items-center justify-between gap-3 sm:justify-end">
+              <span className="text-xs text-slate-500 font-mono">
+                Showing {filteredProducts.length} products
+              </span>
+              {filteredProducts.length > 1 && (
+                <div className="hidden items-center gap-2 sm:flex">
+                  <button
+                    type="button"
+                    aria-label="Scroll products left"
+                    onClick={() => productRailRef.current?.scrollBy({ left: -productRailRef.current.clientWidth * 0.8, behavior: 'smooth' })}
+                    className="rounded-full border border-slate-300 bg-white p-2 text-slate-700 shadow-sm hover:border-amber-400 hover:bg-amber-50"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Scroll products right"
+                    onClick={() => productRailRef.current?.scrollBy({ left: productRailRef.current.clientWidth * 0.8, behavior: 'smooth' })}
+                    className="rounded-full border border-slate-300 bg-white p-2 text-slate-700 shadow-sm hover:border-amber-400 hover:bg-amber-50"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                </div>
+              )}
+              <button
+                type="button"
+                onClick={() => handleOpenCollectionPage(selectedCollection)}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800 shadow-xs transition-colors hover:border-amber-400 hover:bg-amber-50"
+              >
+                View all
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
             </div>
           </div>
 
@@ -1042,24 +1148,6 @@ export default function App() {
             </div>
           ) : (
             <div className="relative">
-              <div className="absolute -top-[4.25rem] right-0 hidden items-center gap-2 sm:flex">
-                <button
-                  type="button"
-                  aria-label="Scroll products left"
-                  onClick={() => productRailRef.current?.scrollBy({ left: -productRailRef.current.clientWidth * 0.8, behavior: 'smooth' })}
-                  className="rounded-full border border-slate-300 bg-white p-2 text-slate-700 shadow-sm hover:border-amber-400 hover:bg-amber-50"
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  aria-label="Scroll products right"
-                  onClick={() => productRailRef.current?.scrollBy({ left: productRailRef.current.clientWidth * 0.8, behavior: 'smooth' })}
-                  className="rounded-full border border-slate-300 bg-white p-2 text-slate-700 shadow-sm hover:border-amber-400 hover:bg-amber-50"
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </button>
-              </div>
               <div
                 ref={productRailRef}
                 className="grid auto-cols-[47%] grid-flow-col grid-rows-1 items-stretch gap-3 overflow-x-auto overscroll-x-contain pb-3 snap-x snap-mandatory scroll-smooth sm:gap-4 sm:auto-cols-[48%] lg:auto-cols-[31%] 2xl:auto-cols-[23%]"
