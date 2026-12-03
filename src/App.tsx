@@ -478,8 +478,15 @@ export default function App() {
     // Product-page clicks are outbound clicks, not confirmed purchases.
     showToast(`Opening ${currentStoreSettings.retailerName} for "${product.title}"...`);
 
-    // Open the retailer product page in a new tab.
-    window.open(targetUrl, '_blank', 'noopener,noreferrer,nofollow');
+    // Use a real link without window features so desktop browsers open a tab, not a popup window.
+    const retailerLink = document.createElement('a');
+    retailerLink.href = targetUrl;
+    retailerLink.target = '_blank';
+    retailerLink.rel = 'sponsored nofollow noopener noreferrer';
+    retailerLink.hidden = true;
+    document.body.appendChild(retailerLink);
+    retailerLink.click();
+    retailerLink.remove();
   };
 
   const handleSelectProduct = (product: Product) => {
